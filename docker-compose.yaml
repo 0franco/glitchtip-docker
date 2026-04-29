@@ -1,0 +1,69 @@
+x-environment: &default-environment
+  DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/postgres
+  SECRET_KEY: ${SECRET_KEY}
+  EMAIL_URL: ${EMAIL_URL}
+  GLITCHTIP_DOMAIN: ${GLITCHTIP_DOMAIN}
+  DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL}
+  VALKEY_URL: ${VALKEY_URL:-}
+  GLITCHTIP_ENABLE_LOGS: ${GLITCHTIP_ENABLE_LOGS:-False}
+  GLITCHTIP_ENABLE_UPTIME: ${GLITCHTIP_ENABLE_UPTIME:-False}
+  GLITCHTIP_ENABLE_MCP: ${GLITCHTIP_ENABLE_MCP:-False}
+  GLITCHTIP_ENABLE_DUCKDB: ${GLITCHTIP_ENABLE_DUCKDB:-False}
+  ENABLE_USER_REGISTRATION: ${ENABLE_USER_REGISTRATION:-False}
+  ENABLE_ORGANIZATION_CREATION: ${ENABLE_ORGANIZATION_CREATION:-False}
+  ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+  CSRF_TRUSTED_ORIGINS: ${GLITCHTIP_DOMAIN}
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    restart: unless-stopped
+    volumes:
+      - pg-data:/var/lib/postgresql
+    networks:
+      - glitchtip
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # valkey:                        # Uncomment this entire block to enable Valkey
+  #   image: valkey/valkey:9
+  #   restart: unless-stopped
+  #   networks:
+  #     - glitchtip
+  #   healthcheck:
+  #     test: ["CMD", "valkey-cli", "ping"]
+  #     interval: 5s
+  #     timeout: 5s
+  #     retries: 10
+
+  web:
+    image: glitchtip/glitchtip:6
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # valkey:                    # Uncomment when enabling Valkey
+      #   condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      <<: *default-environment
+      SERVER_ROLE: all_in_one
+    restart: unless-stopped
+    volumes:
+      - uploads:/code/uploads
+    networks:
+      - glitchtip
+
+networks:
+  glitchtip:
+    driver: bridge
+
+volumes:
+  pg-data:
+  uploads:
